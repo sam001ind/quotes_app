@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Responsive Quote Generator</title>
+    <!-- Load Tailwind CSS from CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap');
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Main application container -->
+    <div class="bg-white p-8 rounded-xl shadow-2xl max-w-lg w-full text-center">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6">Quote of the Moment</h1>
+
+        <!-- Container for the quote and author -->
+        <div id="quote-container" class="transition-opacity duration-300">
+            <p id="quote-text" class="text-xl italic text-gray-600 mb-4">
+                "The only way to do great work is to love what you do."
+            </p>
+            <p id="quote-author" class="text-md font-medium text-gray-500">
+                - Steve Jobs
+            </p>
+        </div>
+
+        <!-- Loading indicator -->
+        <div id="loading-indicator" class="hidden text-center text-gray-500 my-4">
+            <svg class="animate-spin h-6 w-6 text-blue-500 inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span class="ml-2">Fetching a new quote...</span>
+        </div>
+
+        <!-- Button to get a new quote -->
+        <button id="new-quote-btn" class="mt-6 px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-transform transform hover:scale-105 active:scale-95">
+            Get New Quote
+        </button>
+
+        <!-- A message box for showing errors -->
+        <div id="message-box" class="hidden mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm">
+            There was an error. Please try again.
+        </div>
+    </div>
+
+    <script>
+        // Get references to the elements
+        const quoteTextElement = document.getElementById('quote-text');
+        const quoteAuthorElement = document.getElementById('quote-author');
+        const newQuoteBtn = document.getElementById('new-quote-btn');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const messageBox = document.getElementById('message-box');
+        const quoteContainer = document.getElementById('quote-container');
+
+        // Function to show a message in the message box
+        const showMessage = (message, isError = false) => {
+            messageBox.textContent = message;
+            messageBox.classList.remove('hidden', 'bg-red-100', 'text-red-700', 'bg-green-100', 'text-green-700');
+            if (isError) {
+                messageBox.classList.add('bg-red-100', 'text-red-700');
+            } else {
+                messageBox.classList.add('bg-green-100', 'text-green-700');
+            }
+        };
+
+        // Function to hide the message box
+        const hideMessage = () => {
+            messageBox.classList.add('hidden');
+        };
+        
+        // Asynchronous function to generate a new quote using the Gemini API
+        async function getNewQuote() {
+            hideMessage();
+            quoteContainer.classList.add('opacity-0');
+            loadingIndicator.classList.remove('hidden');
+            newQuoteBtn.disabled = true;
+
+            const apiKey = ""; // Do not modify. This is handled by the environment.
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const prompt = `Generate a single, inspirational quote about life, success, or perseverance. Include the author. The format should be exactly: "The quote content" - The Author Name.`;
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }]
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const generatedText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (generatedText) {
+                    const parts = generatedText.split(' - ');
+                    if (parts.length >= 2) {
+                        const quote = parts[0].trim();
+                        const author = parts.slice(1).join(' - ').trim();
+                        
+                        quoteTextElement.textContent = quote;
+                        quoteAuthorElement.textContent = `- ${author}`;
+                        quoteContainer.classList.remove('opacity-0');
+                    } else {
+                        throw new Error("Invalid quote format from API.");
+                    }
+                } else {
+                    throw new Error("No quote generated from API.");
+                }
+            } catch (error) {
+                console.error("Failed to generate quote:", error);
+                showMessage("Failed to generate a new quote. Please try again.", true);
+            } finally {
+                loadingIndicator.classList.add('hidden');
+                newQuoteBtn.disabled = false;
+            }
+        }
+
+        // Add a click event listener to the button
+        newQuoteBtn.addEventListener('click', getNewQuote);
+        
+        // Fetch a quote when the page loads
+        window.onload = getNewQuote;
+    </script>
+
+</body>
+</html>
+
